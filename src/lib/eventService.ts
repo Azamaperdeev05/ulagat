@@ -108,3 +108,4 @@ export async function updateEvent(eventId: string, data: Partial<EventItem>) {
 export async function deleteEvent(eventId: string) {
   return deleteDoc(doc(db, 'events', eventId));
 }
+
