@@ -1,11 +1,26 @@
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, Clock, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { blogPosts } from '../data/blogPosts';
+import { subscribeBlogPosts, BlogPostItem } from '../lib/blogService';
+import { blogPosts as initialDefaultPosts } from '../data/blogPosts';
 import Footer from '../components/Footer';
 import { useSeo } from '../lib/seo';
 
 export default function BlogPage() {
+  const [posts, setPosts] = useState<BlogPostItem[]>(() =>
+    initialDefaultPosts.map((p) => ({ ...p, id: `default-${p.id}` }))
+  );
+
+  useEffect(() => {
+    const unsub = subscribeBlogPosts((list) => {
+      if (list && list.length > 0) {
+        setPosts(list);
+      }
+    });
+    return () => unsub();
+  }, []);
+
   useSeo({
     title: 'Блог - ULAGAT',
     description:
@@ -13,8 +28,8 @@ export default function BlogPage() {
     path: '/blog',
   });
 
-  const featured = blogPosts[0];
-  const rest = blogPosts.slice(1);
+  const featured = posts[0];
+  const rest = posts.slice(1);
 
   return (
     <>
@@ -51,71 +66,75 @@ export default function BlogPage() {
       </section>
 
       {/* Featured Post */}
-      <section className="py-12 lg:py-16 bg-white">
-        <div className="max-w-6xl mx-auto px-6">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.7 }}
-          >
-            <Link
-              to={`/blog/${featured.slug}`}
-              className="group grid grid-cols-1 lg:grid-cols-2 gap-8 bg-gray-50 rounded-3xl overflow-hidden border border-gray-200/80 hover:border-accent/30 hover:shadow-2xl transition-all duration-500"
+      {featured && (
+        <section className="py-12 lg:py-16 bg-white">
+          <div className="max-w-6xl mx-auto px-6">
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.7 }}
             >
-              <div className="relative overflow-hidden aspect-[4/3] lg:aspect-auto">
-                <img
-                  src={featured.image}
-                  alt={featured.title}
-                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700"
-                  referrerPolicy="no-referrer"
-                />
-                <div className="absolute top-4 left-4 bg-accent text-white px-3 py-1.5 rounded-full text-[11px] font-semibold tracking-wide">
-                  Таңдаулы
-                </div>
-              </div>
-              <div className="flex flex-col justify-center p-6 lg:p-10 lg:pr-12">
-                <div className="flex items-center gap-3 mb-4 text-[12px] font-medium text-gray-400">
-                  <span className="bg-gray-200/80 px-2.5 py-0.5 rounded-full text-gray-600 text-[11px] font-semibold">{featured.category}</span>
-                  <span>{featured.date}</span>
-                  <span className="w-1 h-1 rounded-full bg-gray-300" />
-                  <div className="flex items-center gap-1">
-                    <Clock className="w-3 h-3" />
-                    {featured.readTime}
+              <Link
+                to={`/blog/${featured.slug}`}
+                className="group grid grid-cols-1 lg:grid-cols-2 gap-8 bg-gray-50 rounded-3xl overflow-hidden border border-gray-200/80 hover:border-accent/30 hover:shadow-2xl transition-all duration-500"
+              >
+                <div className="relative overflow-hidden aspect-[4/3] lg:aspect-auto">
+                  <img
+                    src={featured.image}
+                    alt={featured.title}
+                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700"
+                    referrerPolicy="no-referrer"
+                  />
+                  <div className="absolute top-4 left-4 bg-accent text-white px-3 py-1.5 rounded-full text-[11px] font-semibold tracking-wide">
+                    Таңдаулы
                   </div>
                 </div>
-                <h2 className="text-2xl md:text-3xl font-display font-semibold text-gray-900 leading-snug tracking-tight mb-4 group-hover:text-accent transition-colors">
-                  {featured.title}
-                </h2>
-                <p className="text-[14px] text-gray-500 font-light leading-relaxed mb-6">
-                  {featured.excerpt}
-                </p>
-                <div className="flex items-center gap-2 text-[13px] font-medium text-accent">
-                  Толығырақ оқу
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                <div className="flex flex-col justify-center p-6 lg:p-10 lg:pr-12">
+                  <div className="flex items-center gap-3 mb-4 text-[12px] font-medium text-gray-400">
+                    <span className="bg-gray-200/80 px-2.5 py-0.5 rounded-full text-gray-600 text-[11px] font-semibold">
+                      {featured.category}
+                    </span>
+                    <span>{featured.date}</span>
+                    <span className="w-1 h-1 rounded-full bg-gray-300" />
+                    <div className="flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
+                      {featured.readTime}
+                    </div>
+                  </div>
+                  <h2 className="text-2xl md:text-3xl font-display font-semibold text-gray-900 leading-snug tracking-tight mb-4 group-hover:text-accent transition-colors">
+                    {featured.title}
+                  </h2>
+                  <p className="text-[14px] text-gray-500 font-light leading-relaxed mb-6">
+                    {featured.excerpt}
+                  </p>
+                  <div className="flex items-center gap-2 text-[13px] font-medium text-accent">
+                    Толығырақ оқу
+                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  </div>
                 </div>
-              </div>
-            </Link>
-          </motion.div>
-        </div>
-      </section>
+              </Link>
+            </motion.div>
+          </div>
+        </section>
+      )}
 
       {/* All Posts Grid */}
-      <section className="py-12 lg:py-20 bg-gray-50">
-        <div className="max-w-6xl mx-auto px-6">
-          <motion.h3
-            initial={{ opacity: 0, y: 15 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.5 }}
-            className="text-xl md:text-2xl font-display font-semibold text-gray-900 mb-10 tracking-tight"
-          >
-            Барлық мақалалар
-          </motion.h3>
+      {rest.length > 0 && (
+        <section className="py-12 lg:py-20 bg-gray-50">
+          <div className="max-w-6xl mx-auto px-6">
+            <motion.h3
+              initial={{ opacity: 0, y: 15 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.5 }}
+              className="text-xl md:text-2xl font-display font-semibold text-gray-900 mb-10 tracking-tight"
+            >
+              Барлық мақалалар
+            </motion.h3>
 
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6 lg:gap-8">
-            {rest.map((post, idx) => {
-              return (
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6 lg:gap-8">
+              {rest.map((post, idx) => (
                 <motion.article
                   key={post.id}
                   initial={{ opacity: 0, y: 30 }}
@@ -164,11 +183,11 @@ export default function BlogPage() {
                     </div>
                   </Link>
                 </motion.article>
-              );
-            })}
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       <Footer />
     </>

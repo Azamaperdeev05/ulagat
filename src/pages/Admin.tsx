@@ -23,6 +23,7 @@ import {
   MapPin,
   ChevronRight,
   Filter,
+  FileText,
 } from 'lucide-react';
 import {
   subscribeLeads,
@@ -45,6 +46,14 @@ import {
   deleteEvent,
   EventItem,
 } from '../lib/eventService';
+import {
+  subscribeBlogPosts,
+  addBlogPost,
+  updateBlogPost,
+  deleteBlogPost,
+  seedDefaultBlogPosts,
+  BlogPostItem,
+} from '../lib/blogService';
 
 export default function Admin() {
   // Auth state
@@ -55,12 +64,13 @@ export default function Admin() {
   const [authError, setAuthError] = useState('');
 
   // Active Tab
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'leads' | 'books' | 'events' | 'settings'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'leads' | 'books' | 'events' | 'blog' | 'settings'>('dashboard');
 
   // Data states
   const [leads, setLeads] = useState<Lead[]>([]);
   const [books, setBooks] = useState<Book[]>([]);
   const [events, setEvents] = useState<EventItem[]>([]);
+  const [blogPostsList, setBlogPostsList] = useState<BlogPostItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Subscriptions
@@ -81,10 +91,15 @@ export default function Admin() {
       setEvents(data);
     });
 
+    const unsubBlog = subscribeBlogPosts((data) => {
+      setBlogPostsList(data);
+    });
+
     return () => {
       unsubLeads();
       unsubBooks();
       unsubEvents();
+      unsubBlog();
     };
   }, [isAuthenticated]);
 
@@ -171,6 +186,22 @@ export default function Admin() {
     link: '',
     location: 'Qasymkitap, Қарағанды',
   });
+
+  // Blog modal
+  const [isBlogModalOpen, setIsBlogModalOpen] = useState(false);
+  const [editingBlogId, setEditingBlogId] = useState<string | null>(null);
+  const [blogFormData, setBlogFormData] = useState({
+    title: '',
+    slug: '',
+    category: 'Іс-шара',
+    date: '',
+    readTime: '4 мин',
+    image: '',
+    excerpt: '',
+    content: '',
+    author: 'Саян (Баспасөз хатшысы)',
+  });
+  const [isSeedingBlog, setIsSeedingBlog] = useState(false);
 
   // Settings: change password
   const [newPassword, setNewPassword] = useState('');
@@ -285,6 +316,94 @@ export default function Admin() {
       location: ev.location || 'Qasymkitap, Қарағанды',
     });
     setIsEventModalOpen(true);
+  };
+
+  const slugify = (text: string) => {
+    return text
+      .toLowerCase()
+      .replace(/[^\w\s\u0400-\u04FF-]/g, '')
+      .trim()
+      .replace(/[\s_]+/g, '-');
+  };
+
+  const handleSaveBlogPost = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!blogFormData.title.trim()) return;
+
+    const autoSlug = slugify(blogFormData.title) || `post-${Date.now()}`;
+    const finalSlug = blogFormData.slug.trim() || autoSlug;
+    const postData = {
+      title: blogFormData.title.trim(),
+      slug: finalSlug,
+      category: blogFormData.category.trim() || 'Іс-шара',
+      date: blogFormData.date.trim() || new Date().toLocaleDateString('kk-KZ', { day: 'numeric', month: 'long', year: 'numeric' }),
+      readTime: blogFormData.readTime.trim() || '4 мин',
+      image: blogFormData.image.trim() || 'https://images.unsplash.com/photo-1512820790803-83ca734da794?q=80&w=800&auto=format&fit=crop',
+      excerpt: blogFormData.excerpt.trim(),
+      content: blogFormData.content.trim(),
+      author: blogFormData.author.trim() || 'Саян (Баспасөз хатшысы)',
+    };
+
+    if (editingBlogId && !editingBlogId.startsWith('default-')) {
+      await updateBlogPost(editingBlogId, postData);
+    } else {
+      await addBlogPost(postData);
+    }
+
+    setIsBlogModalOpen(false);
+    setEditingBlogId(null);
+    setBlogFormData({
+      title: '',
+      slug: '',
+      category: 'Іс-шара',
+      date: '',
+      readTime: '4 мин',
+      image: '',
+      excerpt: '',
+      content: '',
+      author: 'Саян (Баспасөз хатшысы)',
+    });
+  };
+
+  const handleOpenEditBlogPost = (post: BlogPostItem) => {
+    setEditingBlogId(post.id);
+    setBlogFormData({
+      title: post.title,
+      slug: post.slug,
+      category: post.category,
+      date: post.date,
+      readTime: post.readTime,
+      image: post.image,
+      excerpt: post.excerpt,
+      content: post.content,
+      author: post.author,
+    });
+    setIsBlogModalOpen(true);
+  };
+
+  const handleDeleteBlogPost = async (id: string, title: string) => {
+    if (id.startsWith('default-')) {
+      alert('Бұл мақала жүйенің әдепкі үлгісі. Оны өңдеп, өзгертулермен жаңа мақала қылып сақтай аласыз.');
+      return;
+    }
+    if (confirm(`«${title}» мақаласын өшіруге сенімдісіз бе?`)) {
+      await deleteBlogPost(id);
+    }
+  };
+
+  const handleSeedDefaults = async () => {
+    if (confirm('Әдепкі мақалаларды базаға бір реттік импортпен жүктейсіз бе?')) {
+      setIsSeedingBlog(true);
+      try {
+        await seedDefaultBlogPosts();
+        alert('Әдепкі мақалалар Firestore базасына сәтті қосылды!');
+      } catch (err) {
+        console.error('Seed error:', err);
+        alert('Қате орын алды.');
+      } finally {
+        setIsSeedingBlog(false);
+      }
+    }
   };
 
   const exportLeadsCSV = () => {
@@ -421,6 +540,7 @@ export default function Admin() {
             { id: 'leads', label: `Өтінімдер (${leads.length})`, icon: Users },
             { id: 'books', label: `Кітаптар (${books.length})`, icon: BookOpen },
             { id: 'events', label: `Іс-шаралар (${events.length})`, icon: Calendar },
+            { id: 'blog', label: `Блог / Өткен іс-шаралар (${blogPostsList.length})`, icon: FileText },
             { id: 'settings', label: 'Баптаулар', icon: Lock },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -612,6 +732,31 @@ export default function Admin() {
                       <span className="flex items-center gap-2.5">
                         <Users className="w-4 h-4 text-accent" />
                         Қолмен оқырман тіркеу
+                      </span>
+                      <Plus className="w-4 h-4 text-gray-400" />
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setEditingBlogId(null);
+                        setBlogFormData({
+                          title: '',
+                          slug: '',
+                          category: 'Іс-шара',
+                          date: new Date().toLocaleDateString('kk-KZ', { day: 'numeric', month: 'long', year: 'numeric' }),
+                          readTime: '4 мин',
+                          image: '',
+                          excerpt: '',
+                          content: '',
+                          author: 'Саян (Баспасөз хатшысы)',
+                        });
+                        setIsBlogModalOpen(true);
+                      }}
+                      className="w-full py-3 px-4 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-left flex items-center justify-between text-[13px] font-medium text-gray-800 transition-all"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <FileText className="w-4 h-4 text-accent" />
+                        Жаңа мақала немесе өткен шара есебі
                       </span>
                       <Plus className="w-4 h-4 text-gray-400" />
                     </button>
@@ -999,7 +1144,128 @@ export default function Admin() {
           </div>
         )}
 
-        {/* ── TAB 5: SETTINGS ── */}
+        {/* ── TAB 5: BLOG & PAST EVENTS ── */}
+        {activeTab === 'blog' && (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-display font-semibold text-gray-900">
+                  Блог және өткен іс-шаралар есебі ({blogPostsList.length})
+                </h2>
+                <p className="text-[13px] text-gray-500 font-light mt-0.5">
+                  Баспасөз хатшысына арналған бөлім: сайтқа мақалалар мен өткен жиындар жазбасын жариялау.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSeedDefaults}
+                  disabled={isSeedingBlog}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-[12px] font-medium transition-colors"
+                  title="Әдепкі мақалаларды Firestore-ға көшіріп алу"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isSeedingBlog ? 'animate-spin' : ''}`} />
+                  Әдепкілерді импорттау
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingBlogId(null);
+                    setBlogFormData({
+                      title: '',
+                      slug: '',
+                      category: 'Іс-шара',
+                      date: new Date().toLocaleDateString('kk-KZ', { day: 'numeric', month: 'long', year: 'numeric' }),
+                      readTime: '4 мин',
+                      image: '',
+                      excerpt: '',
+                      content: '',
+                      author: 'Саян (Баспасөз хатшысы)',
+                    });
+                    setIsBlogModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-[13px] font-medium transition-colors shadow-sm"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Мақала қосу
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {blogPostsList.map((post) => (
+                <div
+                  key={post.id}
+                  className="bg-white rounded-2xl border border-gray-200/90 p-5 flex flex-col justify-between shadow-xs hover:border-accent/40 transition-all"
+                >
+                  <div>
+                    <div className="relative aspect-video rounded-xl overflow-hidden mb-4 bg-gray-100">
+                      <img
+                        src={post.image}
+                        alt={post.title}
+                        className="w-full h-full object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                      <span className="absolute top-2.5 left-2.5 bg-white/95 backdrop-blur-md px-2.5 py-1 rounded-full text-[10px] font-semibold text-gray-800 border border-gray-200/60 shadow-xs">
+                        {post.category}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between text-[11px] font-medium text-gray-400 mb-2">
+                      <span>{post.date}</span>
+                      <span>{post.readTime}</span>
+                    </div>
+
+                    <h3 className="font-display font-semibold text-[16px] text-gray-900 mb-2 leading-snug line-clamp-2">
+                      {post.title}
+                    </h3>
+                    <p className="text-[13px] text-gray-500 font-light line-clamp-2 mb-3">
+                      {post.excerpt}
+                    </p>
+                    <p className="text-[12px] text-accent font-medium">
+                      Авторы: {post.author}
+                    </p>
+                  </div>
+
+                  <div className="pt-4 mt-4 border-t border-gray-100 flex items-center justify-between">
+                    <Link
+                      to={`/blog/${post.slug}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[12px] font-medium text-gray-500 hover:text-accent transition-colors"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Сайтта көру
+                    </Link>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditBlogPost(post)}
+                        className="p-2 rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+                        title="Өңдеу"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteBlogPost(post.id, post.title)}
+                        className="p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                        title="Өшіру"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ── TAB 6: SETTINGS ── */}
         {activeTab === 'settings' && (
           <div className="max-w-2xl space-y-8">
             <div>
@@ -1459,6 +1725,195 @@ export default function Admin() {
                     className="px-5 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-[13px] font-medium"
                   >
                     Сақтау
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* 4. Blog Post Modal (Add / Edit) */}
+      <AnimatePresence>
+        {isBlogModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white w-full max-w-2xl rounded-3xl p-6 sm:p-8 shadow-2xl border border-gray-200 max-h-[90vh] overflow-y-auto"
+            >
+              <div className="flex items-center justify-between pb-4 border-b border-gray-100">
+                <div>
+                  <h3 className="text-lg font-display font-semibold text-gray-900">
+                    {editingBlogId ? 'Мақаланы өңдеу' : 'Жаңа мақала немесе өткен шара есебін жазу'}
+                  </h3>
+                  <p className="text-[12px] text-gray-500 font-light mt-0.5">
+                    Сайттың «Блог» бөлімінде жарияланады.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsBlogModalOpen(false)}
+                  className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveBlogPost} className="space-y-4 pt-4">
+                <div>
+                  <label className="block text-[12px] font-medium text-gray-700 mb-1">
+                    Мақала немесе шара атауы *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={blogFormData.title}
+                    onChange={(e) => {
+                      const newTitle = e.target.value;
+                      setBlogFormData((prev) => ({
+                        ...prev,
+                        title: newTitle,
+                        slug: prev.slug ? prev.slug : slugify(newTitle),
+                      }));
+                    }}
+                    placeholder="Мысалы: «Көксерек» шығармасын талдау кеші қалай өтті?"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-accent/40"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[12px] font-medium text-gray-700 mb-1">
+                      Санат (Категория)
+                    </label>
+                    <select
+                      value={blogFormData.category}
+                      onChange={(e) => setBlogFormData({ ...blogFormData, category: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-accent/40"
+                    >
+                      <option value="Іс-шара">Іс-шара (Кездесу есебі)</option>
+                      <option value="Ой толғау">Ой толғау</option>
+                      <option value="Әдебиет">Әдебиет</option>
+                      <option value="Өнер">Өнер</option>
+                      <option value="Тұлғалық даму">Тұлғалық даму</option>
+                      <option value="Жаңалық">Жаңалық</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[12px] font-medium text-gray-700 mb-1">
+                      Авторы
+                    </label>
+                    <input
+                      type="text"
+                      value={blogFormData.author}
+                      onChange={(e) => setBlogFormData({ ...blogFormData, author: e.target.value })}
+                      placeholder="Саян (Баспасөз хатшысы)"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-accent/40"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[12px] font-medium text-gray-700 mb-1">
+                      Жарияланған күні
+                    </label>
+                    <input
+                      type="text"
+                      value={blogFormData.date}
+                      onChange={(e) => setBlogFormData({ ...blogFormData, date: e.target.value })}
+                      placeholder="24 Наурыз, 2026"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-accent/40"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[12px] font-medium text-gray-700 mb-1">
+                      Оқу уақыты
+                    </label>
+                    <input
+                      type="text"
+                      value={blogFormData.readTime}
+                      onChange={(e) => setBlogFormData({ ...blogFormData, readTime: e.target.value })}
+                      placeholder="4 мин"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-accent/40"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[12px] font-medium text-gray-700 mb-1">
+                      URL сілтемесі (Slug)
+                    </label>
+                    <input
+                      type="text"
+                      value={blogFormData.slug}
+                      onChange={(e) => setBlogFormData({ ...blogFormData, slug: e.target.value })}
+                      placeholder="kokserek-keshi"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-accent/40"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[12px] font-medium text-gray-700 mb-1">
+                    Басты сурет сілтемесі (Image URL)
+                  </label>
+                  <input
+                    type="text"
+                    value={blogFormData.image}
+                    onChange={(e) => setBlogFormData({ ...blogFormData, image: e.target.value })}
+                    placeholder="https://images.unsplash.com/... немесе /mahabbat.jpeg"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-accent/40"
+                  />
+                  <p className="text-[11px] text-gray-400 mt-1">
+                    Кеңес: Егер сурет жергілікті болса, public папкасындағы атауын жазуға немесе кез келген интернет суретінің сілтемесін қоюға болады.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-[12px] font-medium text-gray-700 mb-1">
+                    Қысқаша аңдатпа (Excerpt) *
+                  </label>
+                  <textarea
+                    rows={2}
+                    required
+                    value={blogFormData.excerpt}
+                    onChange={(e) => setBlogFormData({ ...blogFormData, excerpt: e.target.value })}
+                    placeholder="Оқырмандарды қызықтыратын 1-2 сөйлемдік қысқаша сипаттама..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-accent/40 resize-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[12px] font-medium text-gray-700 mb-1">
+                    Толық мақала мәтіні (Markdown қолдайды) *
+                  </label>
+                  <textarea
+                    rows={8}
+                    required
+                    value={blogFormData.content}
+                    onChange={(e) => setBlogFormData({ ...blogFormData, content: e.target.value })}
+                    placeholder="## Тақырыпша&#10;&#10;Мәтін осында жазылады... Сіз **жуан қаріп**, тізімдер және сілтемелер пайдалана аласыз."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-[13px] font-mono focus:outline-none focus:ring-2 focus:ring-accent/40"
+                  />
+                </div>
+
+                <div className="pt-4 flex justify-end gap-2 border-t border-gray-100">
+                  <button
+                    type="button"
+                    onClick={() => setIsBlogModalOpen(false)}
+                    className="px-4 py-2.5 rounded-xl text-[13px] font-medium text-gray-600 hover:bg-gray-100"
+                  >
+                    Болдырмау
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2.5 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-[13px] font-medium"
+                  >
+                    Мақаланы сақтау
                   </button>
                 </div>
               </form>

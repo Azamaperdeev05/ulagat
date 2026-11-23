@@ -32,5 +32,11 @@ service cloud.firestore {
       allow read: if true;
       allow write: if true;
     }
+
+    // Блог (Blog)
+    match /blog/{postId} {
+      allow read: if true;
+      allow write: if true;
+    }
   }
 }

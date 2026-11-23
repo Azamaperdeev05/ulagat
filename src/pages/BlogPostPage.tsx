@@ -1,14 +1,50 @@
+import { useState, useEffect } from 'react';
 import { useParams, Link, Navigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Clock, Calendar, User, ArrowRight } from 'lucide-react';
-import { blogPosts } from '../data/blogPosts';
+import { getBlogPostBySlug, subscribeBlogPosts, BlogPostItem } from '../lib/blogService';
+import { blogPosts as initialDefaultPosts } from '../data/blogPosts';
 import Footer from '../components/Footer';
 import ReactMarkdown from 'react-markdown';
 import { useSeo } from '../lib/seo';
 
 export default function BlogPostPage() {
   const { slug } = useParams<{ slug: string }>();
-  const post = blogPosts.find(p => p.slug === slug);
+
+  const [post, setPost] = useState<BlogPostItem | null>(() => {
+    const match = initialDefaultPosts.find((p) => p.slug === slug);
+    return match ? { ...match, id: `default-${match.id}` } : null;
+  });
+
+  const [allPosts, setAllPosts] = useState<BlogPostItem[]>(() =>
+    initialDefaultPosts.map((p) => ({ ...p, id: `default-${p.id}` }))
+  );
+  const [loading, setLoading] = useState<boolean>(!post);
+
+  useEffect(() => {
+    if (!slug) return;
+    let isMounted = true;
+
+    getBlogPostBySlug(slug).then((found) => {
+      if (isMounted) {
+        if (found) setPost(found);
+        setLoading(false);
+      }
+    });
+
+    const unsub = subscribeBlogPosts((list) => {
+      if (isMounted && list && list.length > 0) {
+        setAllPosts(list);
+        const match = list.find((p) => p.slug === slug);
+        if (match) setPost(match);
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      unsub();
+    };
+  }, [slug]);
 
   useSeo({
     title: post ? `${post.title} | ULAGAT блогы` : 'Блог - ULAGAT',
@@ -36,14 +72,22 @@ export default function BlogPostPage() {
       : undefined,
   });
 
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#faf8f5]">
+        <div className="text-center">
+          <div className="w-10 h-10 border-2 border-accent border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-sm text-gray-500 font-light">Мақала жүктелуде...</p>
+        </div>
+      </div>
+    );
+  }
+
   if (!post) {
     return <Navigate to="/blog" replace />;
   }
 
-  const currentIndex = blogPosts.findIndex(p => p.slug === slug);
-  const relatedPosts = blogPosts
-    .filter(p => p.slug !== slug)
-    .slice(0, 3);
+  const relatedPosts = allPosts.filter((p) => p.slug !== slug).slice(0, 3);
 
   return (
     <>
@@ -121,7 +165,7 @@ export default function BlogPostPage() {
             </div>
             <div>
               <p className="text-[14px] font-semibold text-gray-900">{post.author}</p>
-              <p className="text-[12px] text-gray-400">ULAGAT клубының сайтологі</p>
+              <p className="text-[12px] text-gray-400">ULAGAT клубы</p>
             </div>
           </motion.div>
 
@@ -170,52 +214,54 @@ export default function BlogPostPage() {
       </section>
 
       {/* Related Posts */}
-      <section className="py-16 lg:py-20 bg-gray-50">
-        <div className="max-w-6xl mx-auto px-6">
-          <h3 className="text-xl md:text-2xl font-display font-semibold text-gray-900 mb-8 tracking-tight">
-            Тағы да оқыңыз
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {relatedPosts.map((rPost, idx) => (
-              <motion.article
-                key={rPost.id}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: idx * 0.1 }}
-                className="group flex flex-col bg-white rounded-2xl overflow-hidden border border-gray-200/80 hover:border-gray-300 hover:shadow-lg transition-all duration-300"
-              >
-                <Link to={`/blog/${rPost.slug}`} className="flex flex-col flex-grow">
-                  <div className="relative overflow-hidden aspect-[3/2]">
-                    <img
-                      src={rPost.image}
-                      alt={rPost.title}
-                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700"
-                      referrerPolicy="no-referrer"
-                    />
-                    <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-semibold text-gray-700">
-                      {rPost.category}
-                    </div>
-                  </div>
-                  <div className="p-5 flex flex-col flex-grow">
-                    <div className="flex items-center gap-3 mb-2 text-[11px] font-medium text-gray-400">
-                      <span>{rPost.date}</span>
-                      <span className="w-1 h-1 rounded-full bg-gray-300" />
-                      <div className="flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        {rPost.readTime}
+      {relatedPosts.length > 0 && (
+        <section className="py-16 lg:py-20 bg-gray-50">
+          <div className="max-w-6xl mx-auto px-6">
+            <h3 className="text-xl md:text-2xl font-display font-semibold text-gray-900 mb-8 tracking-tight">
+              Тағы да оқыңыз
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {relatedPosts.map((rPost, idx) => (
+                <motion.article
+                  key={rPost.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.5, delay: idx * 0.1 }}
+                  className="group flex flex-col bg-white rounded-2xl overflow-hidden border border-gray-200/80 hover:border-gray-300 hover:shadow-lg transition-all duration-300"
+                >
+                  <Link to={`/blog/${rPost.slug}`} className="flex flex-col flex-grow">
+                    <div className="relative overflow-hidden aspect-[3/2]">
+                      <img
+                        src={rPost.image}
+                        alt={rPost.title}
+                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700"
+                        referrerPolicy="no-referrer"
+                      />
+                      <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-semibold text-gray-700">
+                        {rPost.category}
                       </div>
                     </div>
-                    <h4 className="text-[15px] font-display font-semibold tracking-tight text-gray-900 group-hover:text-accent transition-colors line-clamp-2 leading-snug">
-                      {rPost.title}
-                    </h4>
-                  </div>
-                </Link>
-              </motion.article>
-            ))}
+                    <div className="p-5 flex flex-col flex-grow">
+                      <div className="flex items-center gap-3 mb-2 text-[11px] font-medium text-gray-400">
+                        <span>{rPost.date}</span>
+                        <span className="w-1 h-1 rounded-full bg-gray-300" />
+                        <div className="flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          {rPost.readTime}
+                        </div>
+                      </div>
+                      <h4 className="text-[15px] font-display font-semibold tracking-tight text-gray-900 group-hover:text-accent transition-colors line-clamp-2 leading-snug">
+                        {rPost.title}
+                      </h4>
+                    </div>
+                  </Link>
+                </motion.article>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       <Footer />
     </>

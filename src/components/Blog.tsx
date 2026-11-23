@@ -1,10 +1,25 @@
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, Clock } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { blogPosts } from '../data/blogPosts';
+import { subscribeBlogPosts, BlogPostItem } from '../lib/blogService';
+import { blogPosts as initialDefaultPosts } from '../data/blogPosts';
 
 export default function Blog() {
-  const previewPosts = blogPosts.slice(0, 3);
+  const [posts, setPosts] = useState<BlogPostItem[]>(() =>
+    initialDefaultPosts.map((p) => ({ ...p, id: `default-${p.id}` }))
+  );
+
+  useEffect(() => {
+    const unsub = subscribeBlogPosts((list) => {
+      if (list && list.length > 0) {
+        setPosts(list);
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  const previewPosts = posts.slice(0, 3);
 
   return (
     <section id="blog" className="py-24 lg:py-36 bg-white border-t border-gray-200/70">
