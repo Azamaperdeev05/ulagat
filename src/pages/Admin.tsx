@@ -54,6 +54,7 @@ import {
   seedDefaultBlogPosts,
   BlogPostItem,
 } from '../lib/blogService';
+import ImageUploadField from '../components/ImageUploadField';
 
 export default function Admin() {
   // Auth state
@@ -1536,18 +1537,12 @@ export default function Admin() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-[12px] font-medium text-gray-700 mb-1">
-                    Мұқаба суретінің сілтемесі (Image URL)
-                  </label>
-                  <input
-                    type="url"
-                    value={bookFormData.image}
-                    onChange={(e) => setBookFormData({ ...bookFormData, image: e.target.value })}
-                    placeholder="https://images.unsplash.com/..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-accent/40"
-                  />
-                </div>
+                <ImageUploadField
+                  label="Мұқаба суреті (Image URL немесе файл)"
+                  value={bookFormData.image}
+                  onChange={(url) => setBookFormData({ ...bookFormData, image: url })}
+                  placeholder="https://images.unsplash.com/..."
+                />
 
                 <div>
                   <label className="block text-[12px] font-medium text-gray-700 mb-1">
@@ -1686,18 +1681,12 @@ export default function Admin() {
                   />
                 </div>
 
-                <div>
-                  <label className="block text-[12px] font-medium text-gray-700 mb-1">
-                    Постер немесе фото сілтемесі (Image URL)
-                  </label>
-                  <input
-                    type="text"
-                    value={eventFormData.image}
-                    onChange={(e) => setEventFormData({ ...eventFormData, image: e.target.value })}
-                    placeholder="/mahabbat.jpeg немесе https://..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-accent/40"
-                  />
-                </div>
+                <ImageUploadField
+                  label="Постер немесе фото (Image URL немесе файл)"
+                  value={eventFormData.image}
+                  onChange={(url) => setEventFormData({ ...eventFormData, image: url })}
+                  placeholder="/mahabbat.jpeg немесе https://..."
+                />
 
                 <div>
                   <label className="block text-[12px] font-medium text-gray-700 mb-1">
@@ -1857,21 +1846,13 @@ export default function Admin() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-[12px] font-medium text-gray-700 mb-1">
-                    Басты сурет сілтемесі (Image URL)
-                  </label>
-                  <input
-                    type="text"
-                    value={blogFormData.image}
-                    onChange={(e) => setBlogFormData({ ...blogFormData, image: e.target.value })}
-                    placeholder="https://images.unsplash.com/... немесе /mahabbat.jpeg"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-[13px] focus:outline-none focus:ring-2 focus:ring-accent/40"
-                  />
-                  <p className="text-[11px] text-gray-400 mt-1">
-                    Кеңес: Егер сурет жергілікті болса, public папкасындағы атауын жазуға немесе кез келген интернет суретінің сілтемесін қоюға болады.
-                  </p>
-                </div>
+                <ImageUploadField
+                  label="Басты сурет (Image URL немесе файл)"
+                  value={blogFormData.image}
+                  onChange={(url) => setBlogFormData({ ...blogFormData, image: url })}
+                  placeholder="https://images.unsplash.com/... немесе /mahabbat.jpeg"
+                  hint="Құрылғыдан «Жүктеу» батырмасымен салыңыз немесе тікелей сурет сілтемесін қойыңыз."
+                />
 
                 <div>
                   <label className="block text-[12px] font-medium text-gray-700 mb-1">
