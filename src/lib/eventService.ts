@@ -19,6 +19,7 @@ export interface EventItem {
   date: string;
   time: string;
   image: string;
+  images?: string[];
   link?: string;
   location?: string;
   addedAt?: Timestamp;

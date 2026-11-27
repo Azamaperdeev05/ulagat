@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Calendar, Clock, MapPin } from 'lucide-react';
+import { Calendar, Clock, MapPin, ChevronLeft, ChevronRight } from 'lucide-react';
 import { subscribeEvents, EventItem } from '../lib/eventService';
 
 export default function Events() {
   const [events, setEvents] = useState<EventItem[]>([]);
+  const [activePhotoIdx, setActivePhotoIdx] = useState<Record<string, number>>({});
 
   useEffect(() => {
     const unsub = subscribeEvents((list) => {
@@ -52,15 +53,59 @@ export default function Events() {
                   className="flex flex-col h-full"
                 >
                   {/* Image */}
-                  <div className="relative overflow-hidden aspect-square sm:aspect-[4/5] object-cover bg-gray-100">
-                    <img
-                      src={event.image}
-                      alt={event.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
-                      referrerPolicy="no-referrer"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                  </div>
+                  {(() => {
+                    const photos = event.images?.length ? event.images : [event.image];
+                    const currentIdx = activePhotoIdx[event.id] || 0;
+                    const currentSrc = photos[currentIdx] || event.image;
+                    return (
+                      <div className="relative overflow-hidden aspect-square sm:aspect-[4/5] object-cover bg-gray-100">
+                        <img
+                          src={currentSrc}
+                          alt={event.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
+                          referrerPolicy="no-referrer"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                        {photos.length > 1 && (
+                          <>
+                            <span className="absolute top-2 right-2 bg-black/60 backdrop-blur-xs text-white text-[10px] font-medium px-2 py-0.5 rounded-full">
+                              {currentIdx + 1}/{photos.length}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setActivePhotoIdx((prev) => ({
+                                  ...prev,
+                                  [event.id]: (currentIdx - 1 + photos.length) % photos.length,
+                                }));
+                              }}
+                              className="absolute left-1.5 top-1/2 -translate-y-1/2 p-1 rounded-full bg-black/50 hover:bg-black/75 text-white opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                              aria-label="Алдыңғы фото"
+                            >
+                              <ChevronLeft className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setActivePhotoIdx((prev) => ({
+                                  ...prev,
+                                  [event.id]: (currentIdx + 1) % photos.length,
+                                }));
+                              }}
+                              className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded-full bg-black/50 hover:bg-black/75 text-white opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                              aria-label="Келесі фото"
+                            >
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {/* Content */}
                   <div className="flex flex-col flex-1 p-3 sm:p-5">

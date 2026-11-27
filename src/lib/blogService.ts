@@ -24,6 +24,7 @@ export interface BlogPostItem {
   date: string;
   readTime: string;
   image: string;
+  images?: string[];
   excerpt: string;
   content: string;
   author: string;

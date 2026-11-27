@@ -55,6 +55,7 @@ import {
   BlogPostItem,
 } from '../lib/blogService';
 import ImageUploadField from '../components/ImageUploadField';
+import MultiImageUploadField from '../components/MultiImageUploadField';
 
 export default function Admin() {
   // Auth state
@@ -184,6 +185,7 @@ export default function Admin() {
     date: '',
     time: '',
     image: '',
+    images: [] as string[],
     link: '',
     location: 'Qasymkitap, Қарағанды',
   });
@@ -198,6 +200,7 @@ export default function Admin() {
     date: '',
     readTime: '4 мин',
     image: '',
+    images: [] as string[],
     excerpt: '',
     content: '',
     author: 'Саян (Баспасөз хатшысы)',
@@ -287,10 +290,17 @@ export default function Admin() {
     e.preventDefault();
     if (!eventFormData.title.trim()) return;
 
+    const images = eventFormData.images.filter(Boolean);
+    const payload = {
+      ...eventFormData,
+      image: images[0] || eventFormData.image.trim(),
+      images,
+    };
+
     if (editingEventId && !editingEventId.startsWith('default-')) {
-      await updateEvent(editingEventId, eventFormData);
+      await updateEvent(editingEventId, payload);
     } else {
-      await addEvent(eventFormData);
+      await addEvent(payload);
     }
     setIsEventModalOpen(false);
     setEditingEventId(null);
@@ -300,6 +310,7 @@ export default function Admin() {
       date: '',
       time: '',
       image: '',
+      images: [],
       link: '',
       location: 'Qasymkitap, Қарағанды',
     });
@@ -307,12 +318,14 @@ export default function Admin() {
 
   const handleOpenEditEvent = (ev: EventItem) => {
     setEditingEventId(ev.id);
+    const evImages = ev.images?.length ? ev.images : ev.image ? [ev.image] : [];
     setEventFormData({
       title: ev.title,
       author: ev.author,
       date: ev.date,
       time: ev.time,
       image: ev.image,
+      images: evImages,
       link: ev.link || '',
       location: ev.location || 'Qasymkitap, Қарағанды',
     });
@@ -333,13 +346,19 @@ export default function Admin() {
 
     const autoSlug = slugify(blogFormData.title) || `post-${Date.now()}`;
     const finalSlug = blogFormData.slug.trim() || autoSlug;
+    const images = blogFormData.images.filter(Boolean);
+    const primaryImage =
+      images[0] ||
+      blogFormData.image.trim() ||
+      'https://images.unsplash.com/photo-1512820790803-83ca734da794?q=80&w=800&auto=format&fit=crop';
     const postData = {
       title: blogFormData.title.trim(),
       slug: finalSlug,
       category: blogFormData.category.trim() || 'Іс-шара',
       date: blogFormData.date.trim() || new Date().toLocaleDateString('kk-KZ', { day: 'numeric', month: 'long', year: 'numeric' }),
       readTime: blogFormData.readTime.trim() || '4 мин',
-      image: blogFormData.image.trim() || 'https://images.unsplash.com/photo-1512820790803-83ca734da794?q=80&w=800&auto=format&fit=crop',
+      image: primaryImage,
+      images: images.length > 0 ? images : [primaryImage],
       excerpt: blogFormData.excerpt.trim(),
       content: blogFormData.content.trim(),
       author: blogFormData.author.trim() || 'Саян (Баспасөз хатшысы)',
@@ -360,6 +379,7 @@ export default function Admin() {
       date: '',
       readTime: '4 мин',
       image: '',
+      images: [],
       excerpt: '',
       content: '',
       author: 'Саян (Баспасөз хатшысы)',
@@ -368,6 +388,7 @@ export default function Admin() {
 
   const handleOpenEditBlogPost = (post: BlogPostItem) => {
     setEditingBlogId(post.id);
+    const postImages = post.images?.length ? post.images : post.image ? [post.image] : [];
     setBlogFormData({
       title: post.title,
       slug: post.slug,
@@ -375,6 +396,7 @@ export default function Admin() {
       date: post.date,
       readTime: post.readTime,
       image: post.image,
+      images: postImages,
       excerpt: post.excerpt,
       content: post.content,
       author: post.author,
@@ -712,6 +734,7 @@ export default function Admin() {
                           date: '',
                           time: '',
                           image: '',
+                          images: [],
                           link: '',
                           location: 'Qasymkitap, Қарағанды',
                         });
@@ -747,6 +770,7 @@ export default function Admin() {
                           date: new Date().toLocaleDateString('kk-KZ', { day: 'numeric', month: 'long', year: 'numeric' }),
                           readTime: '4 мин',
                           image: '',
+                          images: [],
                           excerpt: '',
                           content: '',
                           author: 'Саян (Баспасөз хатшысы)',
@@ -1075,6 +1099,7 @@ export default function Admin() {
                     date: '',
                     time: '',
                     image: '',
+                    images: [],
                     link: '',
                     location: 'Qasymkitap, Қарағанды',
                   });
@@ -1181,6 +1206,7 @@ export default function Admin() {
                       date: new Date().toLocaleDateString('kk-KZ', { day: 'numeric', month: 'long', year: 'numeric' }),
                       readTime: '4 мин',
                       image: '',
+                      images: [],
                       excerpt: '',
                       content: '',
                       author: 'Саян (Баспасөз хатшысы)',
@@ -1681,10 +1707,10 @@ export default function Admin() {
                   />
                 </div>
 
-                <ImageUploadField
-                  label="Постер немесе фото (Image URL немесе файл)"
-                  value={eventFormData.image}
-                  onChange={(url) => setEventFormData({ ...eventFormData, image: url })}
+                <MultiImageUploadField
+                  label="Постер және қосымша фотолар"
+                  images={eventFormData.images}
+                  onChange={(imgs) => setEventFormData({ ...eventFormData, images: imgs, image: imgs[0] || '' })}
                   placeholder="/mahabbat.jpeg немесе https://..."
                 />
 
@@ -1846,12 +1872,12 @@ export default function Admin() {
                   </div>
                 </div>
 
-                <ImageUploadField
-                  label="Басты сурет (Image URL немесе файл)"
-                  value={blogFormData.image}
-                  onChange={(url) => setBlogFormData({ ...blogFormData, image: url })}
+                <MultiImageUploadField
+                  label="Мақала фотолары (бірнешеу қосуға болады)"
+                  images={blogFormData.images}
+                  onChange={(imgs) => setBlogFormData({ ...blogFormData, images: imgs, image: imgs[0] || '' })}
                   placeholder="https://images.unsplash.com/... немесе /mahabbat.jpeg"
-                  hint="Құрылғыдан «Жүктеу» батырмасымен салыңыз немесе тікелей сурет сілтемесін қойыңыз."
+                  hint="Құрылғыдан бірден бірнеше фото таңдаңыз немесе сілтеме қойып «Қосу» басыңыз."
                 />
 
                 <div>

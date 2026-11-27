@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, Navigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Clock, Calendar, User, ArrowRight } from 'lucide-react';
+import { ArrowLeft, Clock, Calendar, User, ArrowRight, X, ChevronLeft, ChevronRight, Images } from 'lucide-react';
 import { getBlogPostBySlug, subscribeBlogPosts, BlogPostItem } from '../lib/blogService';
 import { blogPosts as initialDefaultPosts } from '../data/blogPosts';
 import Footer from '../components/Footer';
@@ -20,6 +20,7 @@ export default function BlogPostPage() {
     initialDefaultPosts.map((p) => ({ ...p, id: `default-${p.id}` }))
   );
   const [loading, setLoading] = useState<boolean>(!post);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   useEffect(() => {
     if (!slug) return;
@@ -191,6 +192,39 @@ export default function BlogPostPage() {
             <ReactMarkdown>{post.content}</ReactMarkdown>
           </motion.div>
 
+          {/* Photo Gallery */}
+          {(() => {
+            const galleryImages = post.images?.length ? post.images : [];
+            if (galleryImages.length <= 1) return null;
+            return (
+              <div className="mt-12 pt-8 border-t border-gray-200">
+                <div className="flex items-center gap-2 mb-5">
+                  <Images className="w-4 h-4 text-accent" />
+                  <h3 className="text-lg font-display font-semibold text-gray-900">
+                    Фотогалерея ({galleryImages.length})
+                  </h3>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+                  {galleryImages.map((src, idx) => (
+                    <button
+                      key={`${idx}-${src.slice(0, 24)}`}
+                      type="button"
+                      onClick={() => setLightboxIndex(idx)}
+                      className="group relative aspect-[4/3] rounded-xl overflow-hidden bg-gray-100 border border-gray-200/80 focus:outline-none focus:ring-2 focus:ring-accent/40"
+                    >
+                      <img
+                        src={src}
+                        alt={`${post.title} — фото ${idx + 1}`}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        referrerPolicy="no-referrer"
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Share / CTA */}
           <motion.div
             initial={{ opacity: 0 }}
@@ -264,6 +298,62 @@ export default function BlogPostPage() {
       )}
 
       <Footer />
+
+      {/* Lightbox */}
+      {lightboxIndex !== null && post.images && post.images.length > 0 && (
+        <div
+          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setLightboxIndex(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxIndex(null)}
+            className="absolute top-4 right-4 p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+            aria-label="Жабу"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          {post.images.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxIndex((lightboxIndex - 1 + post.images!.length) % post.images!.length);
+                }}
+                className="absolute left-3 sm:left-6 p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+                aria-label="Алдыңғы фото"
+              >
+                <ChevronLeft className="w-6 h-6" />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxIndex((lightboxIndex + 1) % post.images!.length);
+                }}
+                className="absolute right-3 sm:right-6 p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+                aria-label="Келесі фото"
+              >
+                <ChevronRight className="w-6 h-6" />
+              </button>
+            </>
+          )}
+
+          <img
+            src={post.images[lightboxIndex]}
+            alt={`${post.title} — фото ${lightboxIndex + 1}`}
+            className="max-w-full max-h-[85vh] object-contain rounded-xl"
+            referrerPolicy="no-referrer"
+            onClick={(e) => e.stopPropagation()}
+          />
+
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 text-white/80 text-[12px] font-medium bg-black/50 px-3 py-1 rounded-full">
+            {lightboxIndex + 1} / {post.images.length}
+          </div>
+        </div>
+      )}
     </>
   );
 }
