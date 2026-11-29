@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { User } from 'lucide-react';
 
 export default function Team() {
   const team = [
@@ -11,7 +12,7 @@ export default function Team() {
     },
     {
       id: 2,
-      name: 'Айдана',
+      name: 'Ақбота Еркебұланқызы',
       role: 'PR-менеджер',
       image: '/Aqbota.jpg',
       bio: 'Клубтың әлеуметтік желілердегі бейнесін қалыптастырушы.',
@@ -22,6 +23,13 @@ export default function Team() {
       role: 'HR-менеджер',
       image: '/Ulpan.JPG.jpeg',
       bio: 'Клуб мүшелерімен жұмыс және ұйымдастыру мәселелері.',
+    },
+    {
+      id: 4,
+      name: 'Нурмыш Саян Дауытханұлы',
+      role: 'Баспасөз хатшысы',
+      image: '',
+      bio: 'Клубтың ақпараттық қолдауы және баспасөз материалдарын дайындау.',
     },
   ];
 
@@ -46,7 +54,7 @@ export default function Team() {
           </p>
         </motion.div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 lg:gap-10">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
           {team.map((member, idx) => (
             <motion.div
               key={member.id}
@@ -56,13 +64,17 @@ export default function Team() {
               transition={{ duration: 0.6, delay: idx * 0.12 }}
               className="group flex flex-col items-center text-center p-8 rounded-3xl bg-white border border-gray-200/80 hover:border-accent/40 hover:shadow-xl hover:shadow-gray-900/5 transition-all duration-300"
             >
-              <div className="relative w-36 h-36 md:w-44 md:h-44 mb-6 rounded-full overflow-hidden shadow-md shadow-gray-900/10 group-hover:scale-105 transition-transform duration-500">
-                <img
-                  src={member.image}
-                  alt={member.name}
-                  className="w-full h-full object-cover"
-                  referrerPolicy="no-referrer"
-                />
+              <div className="relative w-36 h-36 md:w-40 md:h-40 mb-6 rounded-full overflow-hidden shadow-md shadow-gray-900/10 group-hover:scale-105 transition-transform duration-500 bg-accent/10 flex items-center justify-center">
+                {member.image ? (
+                  <img
+                    src={member.image}
+                    alt={member.name}
+                    className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <User className="w-14 h-14 text-accent/60" />
+                )}
               </div>
 
               <h3 className="text-lg font-display font-semibold tracking-tight text-gray-900 mb-1 group-hover:text-accent transition-colors duration-200">
